@@ -26,7 +26,21 @@
         "2026-11-11",
         "2026-11-25",
         "2026-12-09",
-        "2026-12-23"
+        "2026-12-23",
+        "2027-01-06",
+        "2027-01-20",
+        "2027-01-27",
+        "2027-02-03",
+        "2027-02-17",
+        "2027-03-03",
+        "2027-03-17",
+        "2027-03-31",
+        "2027-04-14",
+        "2027-04-28",
+        "2027-05-12",
+        "2027-05-26",
+        "2027-06-09",
+        "2027-06-23"
       ],
       "sources": {
         "2026-06": "https://www.nemenkom.lt/uploads/failai/vanduo_kainodara/2026%20m-%20bir%C5%BEelis-gruodis%20m%C4%97n%20%20Buitini%C5%B3%20atliek%C5%B3%20surinkimo%20grafikasP.xlsx",
@@ -35,7 +49,13 @@
         "2026-09": "https://www.nemenkom.lt/uploads/failai/vanduo_kainodara/2026%20m-%20bir%C5%BEelis-gruodis%20m%C4%97n%20%20Buitini%C5%B3%20atliek%C5%B3%20surinkimo%20grafikasP.xlsx",
         "2026-10": "https://www.nemenkom.lt/uploads/failai/vanduo_kainodara/2026%20m-%20bir%C5%BEelis-gruodis%20m%C4%97n%20%20Buitini%C5%B3%20atliek%C5%B3%20surinkimo%20grafikasP.xlsx",
         "2026-11": "https://www.nemenkom.lt/uploads/failai/vanduo_kainodara/2026%20m-%20bir%C5%BEelis-gruodis%20m%C4%97n%20%20Buitini%C5%B3%20atliek%C5%B3%20surinkimo%20grafikasP.xlsx",
-        "2026-12": "https://www.nemenkom.lt/uploads/failai/vanduo_kainodara/2026%20m-%20bir%C5%BEelis-gruodis%20m%C4%97n%20%20Buitini%C5%B3%20atliek%C5%B3%20surinkimo%20grafikasP.xlsx"
+        "2026-12": "https://www.nemenkom.lt/uploads/failai/vanduo_kainodara/2026%20m-%20bir%C5%BEelis-gruodis%20m%C4%97n%20%20Buitini%C5%B3%20atliek%C5%B3%20surinkimo%20grafikasP.xlsx",
+        "2027-01": "https://www.nemenkom.lt/uploads/failai/atliekos/Buitini%C5%B3%20atliek%C5%B3%20surinkimo%20grafikai/2027%20sausio-bir%C5%BEelio%20m%C4%97n-%20%20%20Buitini%C5%B3%20atliek%C5%B3%20surinkimo%20grafikas1.xlsx",
+        "2027-02": "https://www.nemenkom.lt/uploads/failai/atliekos/Buitini%C5%B3%20atliek%C5%B3%20surinkimo%20grafikai/2027%20sausio-bir%C5%BEelio%20m%C4%97n-%20%20%20Buitini%C5%B3%20atliek%C5%B3%20surinkimo%20grafikas1.xlsx",
+        "2027-03": "https://www.nemenkom.lt/uploads/failai/atliekos/Buitini%C5%B3%20atliek%C5%B3%20surinkimo%20grafikai/2027%20sausio-bir%C5%BEelio%20m%C4%97n-%20%20%20Buitini%C5%B3%20atliek%C5%B3%20surinkimo%20grafikas1.xlsx",
+        "2027-04": "https://www.nemenkom.lt/uploads/failai/atliekos/Buitini%C5%B3%20atliek%C5%B3%20surinkimo%20grafikai/2027%20sausio-bir%C5%BEelio%20m%C4%97n-%20%20%20Buitini%C5%B3%20atliek%C5%B3%20surinkimo%20grafikas1.xlsx",
+        "2027-05": "https://www.nemenkom.lt/uploads/failai/atliekos/Buitini%C5%B3%20atliek%C5%B3%20surinkimo%20grafikai/2027%20sausio-bir%C5%BEelio%20m%C4%97n-%20%20%20Buitini%C5%B3%20atliek%C5%B3%20surinkimo%20grafikas1.xlsx",
+        "2027-06": "https://www.nemenkom.lt/uploads/failai/atliekos/Buitini%C5%B3%20atliek%C5%B3%20surinkimo%20grafikai/2027%20sausio-bir%C5%BEelio%20m%C4%97n-%20%20%20Buitini%C5%B3%20atliek%C5%B3%20surinkimo%20grafikas1.xlsx"
       }
     },
     "packaging": {
