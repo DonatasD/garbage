@@ -302,7 +302,7 @@ async function parseNemenkomPdf(data, fallbackYear) {
       }
     }
   } finally {
-    await doc.destroy();
+    await doc.loadingTask.destroy();
   }
   return null;
 }
@@ -387,7 +387,7 @@ async function parseEcoservicePdf(data) {
       }
     }
   } finally {
-    await doc.destroy();
+    await doc.loadingTask.destroy();
   }
   if (fallback) console.error("  Samanų g. row not found; using dates of another Didžioji Riešė address");
   return fallback;
