@@ -9,8 +9,9 @@
 // Exit codes:
 //   0 — success, schedule.json is up to date
 //   2 — success parsing what we could, BUT some source files could not be
-//       handled automatically (unknown file type, or our row was not found)
-//       and need manual review
+//       handled automatically (unknown file type, our row was not found,
+//       unreadable month/date cells) or a stream is missing upcoming dates;
+//       needs manual review
 //   1 — hard failure in at least one source (page/file unreachable or our
 //       row not found). schedule.json is still written with whatever the
 //       other source produced.
@@ -19,6 +20,7 @@ import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
 import * as XLSX from "xlsx";
 import { getDocument } from "pdfjs-dist/legacy/build/pdf.mjs";
+import { findProblems } from "./checks.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const schedulePath = join(root, "data", "schedule.json");
@@ -83,6 +85,16 @@ function recordSources(stream, months, url) {
   stream.sources = Object.fromEntries(Object.entries(stream.sources).sort(([a], [b]) => a.localeCompare(b)));
 }
 
+// Things that did not stop the run but mean dates may be missing or wrong.
+const warnings = [];
+
+// A schedule cell must consist only of days like "10 d., 24 d." (or be empty).
+// Anything left over means the format changed and we would silently lose dates.
+function checkDayCell(text, where) {
+  const rest = String(text).replace(/\d{1,2}\s*d\b\.?/g, "").replace(/[\s,;.\-–—]/g, "");
+  if (rest) warnings.push(`unreadable date cell "${String(text).trim()}" in ${where}`);
+}
+
 function monthsOf(dates) {
   return new Set(dates.map(d => d.slice(0, 7)));
 }
@@ -133,18 +145,19 @@ async function fetchNemenkom() {
   return needsReview;
 }
 
-// Map header cells to "YYYY-MM" by column index. Cells look like "Sausis" or
-// "Gruodis '2026"; an explicit year wins, otherwise the year carries over from
+// Map header cells to "YYYY-MM" by column index. Cells look like "Sausis",
+// "Gruodis '2026" or "2027 m. liepa"; an explicit year wins, otherwise the year carries over from
 // the previous column and rolls over when the month number goes down.
 function monthColumns(header, startYear) {
   const cols = new Map();
   let year = startYear;
   let prev = 0;
   header.forEach((cell, i) => {
-    const m = String(cell).trim().toLowerCase().match(/^(\p{L}+)(?:\W*(20\d\d))?/u);
-    const month = m && MONTHS_LT[m[1]];
+    const text = String(cell).toLowerCase();
+    const month = MONTHS_LT[text.match(/\p{L}+/gu)?.find(w => MONTHS_LT[w])];
     if (!month) return;
-    if (m[2]) year = Number(m[2]);
+    const explicitYear = text.match(/20\d\d/);
+    if (explicitYear) year = Number(explicitYear[0]);
     else if (month < prev) year++;
     prev = month;
     cols.set(i, `${year}-${String(month).padStart(2, "0")}`);
@@ -185,7 +198,14 @@ async function fetchStreamXlsx(url, name, kind) {
     if (!row) continue;
 
     const dates = [];
+    const firstMonthCol = Math.min(...monthCols.keys());
+    row.forEach((cell, i) => {
+      if (!monthCols.has(i) && (/\d\s*d\b/.test(cell) || (i > firstMonthCol && /\d/.test(cell)))) {
+        warnings.push(`unrecognised month header "${header[i]}" (our row has "${cell}") in ${url}`);
+      }
+    });
     for (const [col, month] of monthCols) {
+      checkDayCell(row[col], url);
       for (const m of String(row[col]).matchAll(/(\d{1,2})\s*d/g)) {
         dates.push(`${month}-${m[1].padStart(2, "0")}`);
       }
@@ -290,6 +310,7 @@ async function parseNemenkomPdf(data, fallbackYear) {
         const dates = [];
         for (const c of cells) {
           if (Math.abs(c.y - type.y) > c.h || c.x <= type.x) continue;
+          checkDayCell(c.s, `the PDF row for our street (page ${p})`);
           const col = monthCols.reduce((best, m) => Math.abs(m.x - c.x) < Math.abs(best.x - c.x) ? m : best);
           for (const m of c.s.matchAll(/\b(\d{1,2})\s*d\b/g)) {
             const day = Number(m[1]);
@@ -414,6 +435,12 @@ try {
 writeFileSync(schedulePath, JSON.stringify(schedule, null, 2) + "\n");
 console.log("data/schedule.json updated.");
 
+const problems = [...warnings, ...findProblems(schedule)];
+if (problems.length > 0) {
+  console.error("DATES MAY BE MISSING OR WRONG:");
+  for (const p of problems) console.error("  " + p);
+}
+
 if (failures.length > 0) {
   console.error(`Hard failure for: ${failures.join(", ")}`);
   process.exit(1);
@@ -421,5 +448,5 @@ if (failures.length > 0) {
 if (needsReview.length > 0) {
   console.error("SOURCE FILES NEED MANUAL REVIEW — could not parse automatically; update data/schedule.json by hand:");
   for (const f of needsReview) console.error("  " + f);
-  process.exit(2);
 }
+if (needsReview.length > 0 || problems.length > 0) process.exit(2);

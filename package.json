@@ -6,7 +6,8 @@
   "private": true,
   "scripts": {
     "fetch": "node scripts/fetch.mjs",
-    "build": "node scripts/build.mjs"
+    "build": "node scripts/build.mjs",
+    "test": "node --test"
   },
   "dependencies": {
     "pdfjs-dist": "^6.5.438",

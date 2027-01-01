@@ -28,7 +28,8 @@ Municipality: [vrsa.lt](https://vrsa.lt/atlieku-tvarkymas/atlieku-surinkimo-graf
   Every stream records which document each month's dates came from (`sources`, keyed by
   `YYYY-MM`), so an event links to the file that actually lists it.
   If a source cannot be fetched at all, or a file cannot be handled automatically (unknown
-  file type, or our row is not found), the workflow opens a GitHub issue with the fetch log
+  file type, our row is not found, or a month/date cell is unreadable), or if a stream has
+  no schedule for the coming week (`scripts/checks.mjs`), the workflow opens a GitHub issue with the fetch log
   (and comments on it while the problem persists) so the JSON can be updated by hand.
   It also downloads Ecoservice's green-waste PDF (one row per address) and reads
   the dates for `Samanų g.` in `Didžiosios Riešės k.`; all of Didžioji Riešė shares
