@@ -11,8 +11,8 @@ Subscribable iCal feed with waste collection dates for **Samanų g., Didžioji R
 | Stream | Cadence | Source |
 | --- | --- | --- |
 | 🗑️ Buitinės (mišrios) atliekos | every 2nd Wednesday | XLSX, parsed automatically |
-| ♻️ Pakuočių atliekos | ~monthly | PDF, parsed automatically |
-| 🍾 Stiklo pakuočių atliekos | ~quarterly | PDF, parsed automatically |
+| ♻️ Pakuočių atliekos | ~monthly | XLSX or PDF, parsed automatically |
+| 🍾 Stiklo pakuočių atliekos | ~quarterly | XLSX or PDF, parsed automatically |
 | 🌿 Žaliosios atliekos | every 2nd Wednesday, Apr–Nov | PDF, parsed automatically |
 
 Operators: [UAB Nemenčinės komunalininkas](https://www.nemenkom.lt/buitiniu-ir-pakuociu-atlieku-surinkimo-grafikas/)
@@ -22,11 +22,11 @@ Municipality: [vrsa.lt](https://vrsa.lt/atlieku-tvarkymas/atlieku-surinkimo-graf
 ## How it works
 
 - `data/schedule.json` — source of truth for all pickup dates.
-- `scripts/fetch.mjs` — downloads Nemenčinės komunalininkas' household-waste XLSX and the
-  quarterly packaging/glass PDFs, finds the street group containing `Samanų g.` in
-  `Didžioji Riešė`, and merges the dates in (PDF dates replace the months the PDF covers).
+- `scripts/fetch.mjs` — downloads Nemenčinės komunalininkas' household, packaging and
+  glass schedules (XLSX or PDF; the stream is recognised by file name), finds the street group containing `Samanų g.` in
+  `Didžioji Riešė`, and merges the dates in (new dates replace the months the file covers).
   Every stream records which document each month's dates came from (`sources`, keyed by
-  `YYYY-MM`), so an event links to the PDF that actually lists it.
+  `YYYY-MM`), so an event links to the file that actually lists it.
   If a source cannot be fetched at all, or a file cannot be handled automatically (unknown
   file type, or our row is not found), the workflow opens a GitHub issue with the fetch log
   (and comments on it while the problem persists) so the JSON can be updated by hand.

@@ -2,8 +2,8 @@
 // Fetches the latest schedules from the two operators serving our address and
 // merges them into data/schedule.json:
 //
-//   * nemenkom.lt  — household (mixed) waste XLSX + packaging and glass PDFs
-//                    (one table row per street group, one column per month).
+//   * nemenkom.lt  — household (mixed), packaging and glass schedules, each
+//                    published as XLSX or PDF (one column per month).
 //   * ecoservice.lt — green waste PDF, one row per address/container.
 //
 // Exit codes:
@@ -64,7 +64,7 @@ function mergeDates(existing, fresh) {
   return [...new Set([...kept, ...fresh])].sort();
 }
 
-// Replace dates in the given "YYYY-MM" months (the period a quarterly PDF
+// Replace dates in the given "YYYY-MM" months (the period a schedule file
 // covers), keep dates from other months. A covered month with no fresh date
 // legitimately ends up empty (e.g. glass is collected only every 3rd month).
 function mergeMonths(existing, fresh, months) {
@@ -88,7 +88,7 @@ function monthsOf(dates) {
 }
 
 // ---------------------------------------------------------------------------
-// nemenkom.lt — mixed waste (XLSX) + packaging and glass (PDF)
+// nemenkom.lt — mixed waste, packaging and glass (XLSX or PDF)
 // ---------------------------------------------------------------------------
 async function fetchNemenkom() {
   const PAGE = "https://www.nemenkom.lt/buitiniu-ir-pakuociu-atlieku-surinkimo-grafikas/";
@@ -104,39 +104,58 @@ async function fetchNemenkom() {
   }
 
   const needsReview = [];
-  let parsedMixed = false;
-  const parsedPdf = { packaging: false, glass: false };
+  const parsed = { mixed: false, packaging: false, glass: false };
 
   for (const link of fileLinks) {
     const url = link.startsWith("http") ? link : ORIGIN + link;
     const name = decodeURIComponent(link);
-    if (/\.xlsx?$/i.test(name)) {
-      parsedMixed = (await fetchMixedXlsx(url, name)) || parsedMixed;
-      continue;
-    }
-    // PDF: packaging ("Pakuočių ...") or glass ("Stiklo pakuočių ...").
-    const kind = /stikl/i.test(name) ? "glass" : /pakuo/i.test(name) ? "packaging" : null;
-    if (!kind) {
+    // The operator switches between XLSX and PDF, so the stream is decided by
+    // the file name only, never by the extension. Glass must be checked first:
+    // its files are called "Stiklo pakuočių ...".
+    const kind = /stikl/i.test(name) ? "glass" : /pakuo/i.test(name) ? "packaging" : /buitin/i.test(name) ? "mixed" : null;
+    const isXlsx = /\.xlsx?$/i.test(name);
+    if (!kind || (kind === "mixed" && !isXlsx)) {
       console.error(`Unknown file type, needs manual review: ${url}`);
       needsReview.push(url);
       continue;
     }
-    if (await fetchStreamPdf(url, name, kind)) parsedPdf[kind] = true;
+    const ok = isXlsx ? await fetchStreamXlsx(url, name, kind) : await fetchStreamPdf(url, name, kind);
+    if (ok) parsed[kind] = true;
     else needsReview.push(url);
   }
 
-  if (!parsedMixed) {
+  if (!parsed.mixed) {
     throw new Error("Could not parse mixed-waste dates from any XLSX — check GROUP_RE / file format.");
   }
   for (const kind of ["packaging", "glass"]) {
-    if (!parsedPdf[kind]) console.error(`No ${kind} PDF parsed this run — keeping committed dates.`);
+    if (!parsed[kind]) console.error(`No ${kind} file parsed this run — keeping committed dates.`);
   }
   return needsReview;
 }
 
-// Household (mixed) waste XLSX: one sheet per period, one row per street
-// group, one column per month with cells like "10 d., 24 d.".
-async function fetchMixedXlsx(url, name) {
+// Map header cells to "YYYY-MM" by column index. Cells look like "Sausis" or
+// "Gruodis '2026"; an explicit year wins, otherwise the year carries over from
+// the previous column and rolls over when the month number goes down.
+function monthColumns(header, startYear) {
+  const cols = new Map();
+  let year = startYear;
+  let prev = 0;
+  header.forEach((cell, i) => {
+    const m = String(cell).trim().toLowerCase().match(/^(\p{L}+)(?:\W*(20\d\d))?/u);
+    const month = m && MONTHS_LT[m[1]];
+    if (!month) return;
+    if (m[2]) year = Number(m[2]);
+    else if (month < prev) year++;
+    prev = month;
+    cols.set(i, `${year}-${String(month).padStart(2, "0")}`);
+  });
+  return cols;
+}
+
+// Schedule XLSX: one row per street group (2026) or per address (2027), one
+// column per month with cells like "10 d., 24 d.". Returns true when our row
+// was found and merged.
+async function fetchStreamXlsx(url, name, kind) {
   console.log(`Downloading ${url}`);
   const fileRes = await get(url);
   if (!fileRes.ok) {
@@ -146,47 +165,46 @@ async function fetchMixedXlsx(url, name) {
   const buf = Buffer.from(await fileRes.arrayBuffer());
   const wb = XLSX.read(buf, { type: "buffer" });
 
+  // First year mentioned = year of the first month column.
   const yearMatch = (name + " " + wb.SheetNames.join(" ")).match(/20\d\d/);
   if (!yearMatch) {
     console.error("  Could not determine year, skipping");
     return false;
   }
-  const year = Number(yearMatch[0]);
 
+  const stream = schedule.streams[kind];
   let parsedAny = false;
   for (const sheetName of wb.SheetNames) {
     const rows = XLSX.utils.sheet_to_json(wb.Sheets[sheetName], { header: 1, raw: false, defval: "" });
     const header = rows.find(r => r.some(c => String(c).toLowerCase().includes("seniūnija")));
     if (!header) continue;
-    const monthCols = new Map(); // column index -> month number
-    header.forEach((cell, i) => {
-      const m = MONTHS_LT[String(cell).trim().toLowerCase()];
-      if (m) monthCols.set(i, m);
-    });
+    const monthCols = monthColumns(header, Number(yearMatch[0]));
     if (monthCols.size === 0) continue;
 
     const row = rows.find(r => GROUP_RE.test(r.join(" ")));
     if (!row) continue;
 
-    const weekday = row.find(c => /dienis$|sekmadienis$/i.test(String(c).trim())) || schedule.streams.mixed.weekday;
     const dates = [];
     for (const [col, month] of monthCols) {
       for (const m of String(row[col]).matchAll(/(\d{1,2})\s*d/g)) {
-        const day = Number(m[1]);
-        dates.push(`${year}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`);
+        dates.push(`${month}-${m[1].padStart(2, "0")}`);
       }
     }
-    if (dates.length === 0) continue;
+    // Glass may legitimately have no pickup in the period; mixed waste can't.
+    if (dates.length === 0 && kind !== "glass") continue;
 
-    const before = schedule.streams.mixed.dates.length;
-    // The XLSX covers only part of a year, so union rather than replace.
-    schedule.streams.mixed.dates = [...new Set([...schedule.streams.mixed.dates, ...dates])].sort();
-    schedule.streams.mixed.weekday = String(weekday).trim();
-    recordSources(schedule.streams.mixed, monthsOf(dates), url);
+    if (kind === "mixed") {
+      const weekday = row.find(c => /dienis$/i.test(String(c).trim()));
+      if (weekday) stream.weekday = String(weekday).trim();
+    }
+    const months = new Set(monthCols.values());
+    const before = stream.dates.length;
+    stream.dates = mergeMonths(stream.dates, dates, months);
+    recordSources(stream, months, url);
     parsedAny = true;
-    console.log(`  Parsed ${dates.length} mixed-waste dates (${schedule.streams.mixed.dates.length - before} new) from sheet "${sheetName}"`);
+    console.log(`  Parsed ${dates.length} ${kind} dates for ${[...months].join(", ")} (${stream.dates.length - before} net new) from sheet "${sheetName}"`);
   }
-  if (!parsedAny) console.error("  Our street group row not found in this XLSX");
+  if (!parsedAny) console.error(`  Our street group row not found in this ${kind} XLSX`);
   return parsedAny;
 }
 
