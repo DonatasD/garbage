@@ -18,7 +18,7 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
-import * as XLSX from "xlsx";
+import readExcelFile from "read-excel-file/node";
 import { getDocument } from "pdfjs-dist/legacy/build/pdf.mjs";
 import { findProblems } from "./checks.mjs";
 
@@ -125,8 +125,10 @@ async function fetchNemenkom() {
     // the file name only, never by the extension. Glass must be checked first:
     // its files are called "Stiklo pakuočių ...".
     const kind = /stikl/i.test(name) ? "glass" : /pakuo/i.test(name) ? "packaging" : /buitin/i.test(name) ? "mixed" : null;
-    const isXlsx = /\.xlsx?$/i.test(name);
-    if (!kind || (kind === "mixed" && !isXlsx)) {
+    const isXlsx = /\.xlsx$/i.test(name);
+    const isPdf = /\.pdf$/i.test(name);
+    // Not readable: legacy .xls files, and a mixed-waste PDF (never seen so far).
+    if (!kind || !(isXlsx || (isPdf && kind !== "mixed"))) {
       console.error(`Unknown file type, needs manual review: ${url}`);
       needsReview.push(url);
       continue;
@@ -176,10 +178,10 @@ async function fetchStreamXlsx(url, name, kind) {
     return false;
   }
   const buf = Buffer.from(await fileRes.arrayBuffer());
-  const wb = XLSX.read(buf, { type: "buffer" });
+  const sheets = await readExcelFile(buf); // [{ sheet: name, data: rows }]
 
   // First year mentioned = year of the first month column.
-  const yearMatch = (name + " " + wb.SheetNames.join(" ")).match(/20\d\d/);
+  const yearMatch = (name + " " + sheets.map(s => s.sheet).join(" ")).match(/20\d\d/);
   if (!yearMatch) {
     console.error("  Could not determine year, skipping");
     return false;
@@ -187,8 +189,8 @@ async function fetchStreamXlsx(url, name, kind) {
 
   const stream = schedule.streams[kind];
   let parsedAny = false;
-  for (const sheetName of wb.SheetNames) {
-    const rows = XLSX.utils.sheet_to_json(wb.Sheets[sheetName], { header: 1, raw: false, defval: "" });
+  for (const { sheet: sheetName, data } of sheets) {
+    const rows = data.map(r => r.map(c => c ?? "")); // empty cells come as null
     const header = rows.find(r => r.some(c => String(c).toLowerCase().includes("seniūnija")));
     if (!header) continue;
     const monthCols = monthColumns(header, Number(yearMatch[0]));

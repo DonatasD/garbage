@@ -11,7 +11,7 @@
   },
   "dependencies": {
     "pdfjs-dist": "^6.5.438",
-    "xlsx": "https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz"
+    "read-excel-file": "^9.3.35"
   },
   "engines": {
     "node": ">=22.13"
